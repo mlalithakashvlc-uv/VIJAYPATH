@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { AshokaEmblem } from '../components/AshokaEmblem';
+import { ForgotPasswordModal } from '../components/ForgotPasswordModal';
 import { Shield, Lock, User, ArrowLeft, AlertCircle } from 'lucide-react';
 
 interface AdminLoginPageProps {
@@ -14,6 +15,7 @@ export const AdminLoginPage: React.FC<AdminLoginPageProps> = ({ onBack, onSucces
   const [password, setPassword] = useState('AdminPass@2026');
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+  const [showForgotModal, setShowForgotModal] = useState(false);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -89,9 +91,18 @@ export const AdminLoginPage: React.FC<AdminLoginPageProps> = ({ onBack, onSucces
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-amber-100/90 mb-1.5">
-                  Secure Password
-                </label>
+                <div className="flex items-center justify-between mb-1.5">
+                  <label className="block text-xs font-semibold text-amber-100/90">
+                    Secure Password
+                  </label>
+                  <button
+                    type="button"
+                    onClick={() => setShowForgotModal(true)}
+                    className="text-[11px] font-semibold text-amber-300 hover:text-amber-200 underline underline-offset-2 transition"
+                  >
+                    Forgot Password? (OTP)
+                  </button>
+                </div>
                 <div className="relative">
                   <Lock className="absolute left-3.5 top-3 h-4 w-4 text-amber-400/70" />
                   <input
@@ -121,6 +132,18 @@ export const AdminLoginPage: React.FC<AdminLoginPageProps> = ({ onBack, onSucces
           </div>
         </div>
       </div>
+
+      <ForgotPasswordModal
+        isOpen={showForgotModal}
+        role="admin"
+        initialUsername={username}
+        onClose={() => setShowForgotModal(false)}
+        onSuccess={(uname, newPw) => {
+          setUsername(uname);
+          setPassword(newPw);
+          setError(null);
+        }}
+      />
     </div>
   );
 };

@@ -1,20 +1,32 @@
+import hashlib
+import hmac
+import os
 import re
+import secrets
+import smtplib
+from datetime import datetime, timedelta, timezone
+from email.message import EmailMessage
+from typing import List, Optional
+
 from fastapi import APIRouter, Depends, HTTPException, status
-from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select, update
-from typing import List
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from backend.app.database import get_db
 from backend.app.models.user import User
 from backend.app.models.attempt import ExamAttempt
 from backend.app.models.result import EvaluationResult
 from backend.app.models.audit import AuditLog
+from backend.app.models.otp import PasswordResetOTP
 from backend.app.schemas.auth import (
     LoginRequest,
     LoginResponse,
     PasswordResetRequest,
     UpdateParticipantNameRequest,
     AdminUpdateParticipantRequest,
+    ForgotPasswordRequestOTP,
+    ForgotPasswordVerifyOTP,
+    ForgotPasswordResetRequest,
     ParticipantDirectoryItem,
     UserProfileResponse,
 )
@@ -29,6 +41,49 @@ from backend.app.services.auth_service import (
 router = APIRouter(prefix="/api/auth", tags=["Authentication"])
 
 VALID_ID_PATTERN = re.compile(r"^[A-Za-z0-9_.-]+$")
+OTP_TTL_SECONDS = 300
+OTP_MAX_ATTEMPTS = 5
+_otp_table_initialized = False
+
+
+async def _ensure_otp_table(db: AsyncSession):
+    global _otp_table_initialized
+    if not _otp_table_initialized:
+        conn = await db.connection()
+        await conn.run_sync(lambda sync_conn: PasswordResetOTP.__table__.create(sync_conn, checkfirst=True))
+        _otp_table_initialized = True
+
+
+def _hash_otp(otp_id: str, otp_code: str) -> str:
+    return hashlib.sha256(f"{otp_id}:{otp_code}".encode("utf-8")).hexdigest()
+
+
+def _send_otp_email_if_configured(recipient_email: Optional[str], username: str, otp_code: str) -> bool:
+    smtp_host = os.getenv("SMTP_HOST", "").strip()
+    if not smtp_host or not recipient_email:
+        return False
+
+    smtp_port = int(os.getenv("SMTP_PORT", "587"))
+    smtp_user = os.getenv("SMTP_USER", "").strip()
+    smtp_password = os.getenv("SMTP_PASSWORD", "").strip()
+    smtp_from = os.getenv("SMTP_FROM", smtp_user or "noreply@upsc-exam.local").strip()
+
+    msg = EmailMessage()
+    msg["Subject"] = "UPSC Examination Portal — Password Reset OTP"
+    msg["From"] = smtp_from
+    msg["To"] = recipient_email.strip()
+    msg.set_content(
+        f"Your One-Time Password (OTP) for resetting account '{username}' is: {otp_code}\n"
+        f"This OTP is valid for 5 minutes. Do not share it with anyone."
+    )
+
+    with smtplib.SMTP(smtp_host, smtp_port, timeout=10) as server:
+        server.starttls()
+        if smtp_user and smtp_password:
+            server.login(smtp_user, smtp_password)
+        server.send_message(msg)
+    return True
+
 
 @router.post("/login", response_model=LoginResponse)
 async def login(login_data: LoginRequest, db: AsyncSession = Depends(get_db)):
@@ -88,6 +143,173 @@ async def update_my_profile(
         full_name=current_user.full_name,
         is_active=current_user.is_active
     )
+
+
+@router.post("/forgot-password/request-otp")
+async def request_forgot_password_otp(
+    data: ForgotPasswordRequestOTP,
+    db: AsyncSession = Depends(get_db)
+):
+    await _ensure_otp_table(db)
+    username = data.username.strip()
+    stmt = select(User).where(User.username == username)
+    res = await db.execute(stmt)
+    user = res.scalar_one_or_none()
+
+    if not user or not user.is_active:
+        raise HTTPException(status_code=404, detail=f"Account '{username}' not found")
+
+    if data.role and user.role != data.role:
+        raise HTTPException(
+            status_code=403,
+            detail=f"Account '{username}' is not registered as a {data.role}"
+        )
+
+    # Invalidate any prior unused OTPs for this user
+    await db.execute(
+        update(PasswordResetOTP)
+        .where(PasswordResetOTP.username == username, PasswordResetOTP.is_used == False)
+        .values(is_used=True)
+    )
+
+    otp_code = f"{secrets.randbelow(900000) + 100000}"
+    otp_id = secrets.token_hex(16)
+    now = datetime.now(timezone.utc)
+    expires_at = now + timedelta(seconds=OTP_TTL_SECONDS)
+
+    sent_via_email = False
+    if data.email and data.email.strip():
+        try:
+            sent_via_email = _send_otp_email_if_configured(data.email, username, otp_code)
+        except Exception as exc:
+            raise HTTPException(status_code=502, detail=f"Failed to send OTP email: {exc}")
+
+    otp_record = PasswordResetOTP(
+        id=otp_id,
+        username=username,
+        otp_hash=_hash_otp(otp_id, otp_code),
+        delivery_target=data.email.strip() if sent_via_email and data.email else "local_preview",
+        expires_at=expires_at,
+        attempts=0,
+        is_verified=False,
+        is_used=False,
+    )
+    db.add(otp_record)
+    await db.commit()
+
+    print(f"[OTP] Password reset OTP for '{username}': {otp_code} (expires in {OTP_TTL_SECONDS}s)")
+
+    payload = {
+        "message": (
+            f"A 6-digit OTP has been sent to {data.email.strip()}."
+            if sent_via_email
+            else f"A 6-digit OTP has been generated for '{username}'."
+        ),
+        "delivery_mode": "email" if sent_via_email else "local_preview",
+        "expires_in_seconds": OTP_TTL_SECONDS,
+    }
+    if not sent_via_email:
+        payload["preview_otp"] = otp_code
+    return payload
+
+
+@router.post("/forgot-password/verify-otp")
+async def verify_forgot_password_otp(
+    data: ForgotPasswordVerifyOTP,
+    db: AsyncSession = Depends(get_db)
+):
+    await _ensure_otp_table(db)
+    username = data.username.strip()
+    otp_code = data.otp.strip()
+
+    stmt = (
+        select(PasswordResetOTP)
+        .where(PasswordResetOTP.username == username, PasswordResetOTP.is_used == False)
+        .order_by(PasswordResetOTP.created_at.desc())
+    )
+    res = await db.execute(stmt)
+    otp_rec = res.scalars().first()
+
+    if not otp_rec:
+        raise HTTPException(status_code=400, detail="No active OTP request found. Please request a new OTP.")
+
+    exp = otp_rec.expires_at
+    if exp.tzinfo is None:
+        exp = exp.replace(tzinfo=timezone.utc)
+    if datetime.now(timezone.utc) > exp:
+        otp_rec.is_used = True
+        await db.commit()
+        raise HTTPException(status_code=400, detail="OTP has expired. Please request a new OTP.")
+
+    if otp_rec.attempts >= OTP_MAX_ATTEMPTS:
+        otp_rec.is_used = True
+        await db.commit()
+        raise HTTPException(status_code=429, detail="Maximum OTP attempts exceeded. Please request a new OTP.")
+
+    expected_hash = _hash_otp(otp_rec.id, otp_code)
+    if not hmac.compare_digest(expected_hash, otp_rec.otp_hash):
+        otp_rec.attempts += 1
+        remaining = max(0, OTP_MAX_ATTEMPTS - otp_rec.attempts)
+        if remaining == 0:
+            otp_rec.is_used = True
+        await db.commit()
+        raise HTTPException(
+            status_code=400,
+            detail=f"Invalid OTP. {remaining} attempt(s) remaining." if remaining > 0 else "Maximum OTP attempts exceeded. Request a new OTP."
+        )
+
+    otp_rec.is_verified = True
+    await db.commit()
+    return {"verified": True, "message": "OTP verified successfully. You may now set your new password."}
+
+
+@router.post("/forgot-password/reset")
+async def reset_password_with_otp(
+    data: ForgotPasswordResetRequest,
+    db: AsyncSession = Depends(get_db)
+):
+    await _ensure_otp_table(db)
+    username = data.username.strip()
+    otp_code = data.otp.strip()
+
+    stmt = (
+        select(PasswordResetOTP)
+        .where(PasswordResetOTP.username == username, PasswordResetOTP.is_used == False)
+        .order_by(PasswordResetOTP.created_at.desc())
+    )
+    res = await db.execute(stmt)
+    otp_rec = res.scalars().first()
+
+    if not otp_rec:
+        raise HTTPException(status_code=400, detail="No active OTP session found. Please request a new OTP.")
+
+    exp = otp_rec.expires_at
+    if exp.tzinfo is None:
+        exp = exp.replace(tzinfo=timezone.utc)
+    if datetime.now(timezone.utc) > exp:
+        otp_rec.is_used = True
+        await db.commit()
+        raise HTTPException(status_code=400, detail="OTP has expired. Please request a new OTP.")
+
+    if not otp_rec.is_verified:
+        raise HTTPException(status_code=400, detail="OTP must be verified before changing the password.")
+
+    if not hmac.compare_digest(_hash_otp(otp_rec.id, otp_code), otp_rec.otp_hash):
+        raise HTTPException(status_code=400, detail="OTP verification mismatch.")
+
+    u_stmt = select(User).where(User.username == username)
+    u_res = await db.execute(u_stmt)
+    user = u_res.scalar_one_or_none()
+    if not user or not user.is_active:
+        raise HTTPException(status_code=404, detail=f"Account '{username}' not found")
+
+    user.hashed_password = get_password_hash(data.new_password)
+    otp_rec.is_used = True
+    db.add(AuditLog(user_id=user.username, action="password_reset_via_otp", details={"role": user.role}))
+    await db.commit()
+
+    return {"message": f"Password for '{user.username}' has been changed successfully."}
+
 
 @router.get("/participant-directory", response_model=List[ParticipantDirectoryItem])
 async def get_participant_directory(db: AsyncSession = Depends(get_db)):
@@ -163,7 +385,6 @@ async def update_participant(
                     detail=f"Participant ID '{new_id}' is already in use"
                 )
             participant.username = new_id
-            # Cascade participant_id across attempts, evaluation results, and audit logs
             await db.execute(
                 update(ExamAttempt)
                 .where(ExamAttempt.participant_id == old_id)

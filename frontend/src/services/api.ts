@@ -92,6 +92,26 @@ export const api = {
       method: 'POST',
       body: JSON.stringify({ participant_id, new_password }),
     }),
+  requestForgotPasswordOtp: (payload: { username: string; email?: string; role?: 'admin' | 'participant' }) =>
+    request<{
+      message: string;
+      delivery_mode: 'email' | 'local_preview';
+      preview_otp?: string;
+      expires_in_seconds: number;
+    }>('/auth/forgot-password/request-otp', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+  verifyForgotPasswordOtp: (payload: { username: string; otp: string }) =>
+    request<{ verified: boolean; message: string }>('/auth/forgot-password/verify-otp', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+  resetPasswordWithOtp: (payload: { username: string; otp: string; new_password: string }) =>
+    request<{ message: string }>('/auth/forgot-password/reset', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
 
   // Question Papers
   uploadPaper: (formData: FormData) =>

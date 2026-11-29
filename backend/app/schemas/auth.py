@@ -25,6 +25,20 @@ class AdminUpdateParticipantRequest(BaseModel):
     full_name: Optional[str] = Field(default=None, min_length=1, max_length=100)
     new_password: Optional[str] = Field(default=None, max_length=128)
 
+class ForgotPasswordRequestOTP(BaseModel):
+    username: str = Field(..., min_length=1, max_length=50)
+    email: Optional[str] = Field(default=None, max_length=150)
+    role: Optional[str] = Field(default=None)  # 'admin' or 'participant'
+
+class ForgotPasswordVerifyOTP(BaseModel):
+    username: str = Field(..., min_length=1, max_length=50)
+    otp: str = Field(..., min_length=6, max_length=6)
+
+class ForgotPasswordResetRequest(BaseModel):
+    username: str = Field(..., min_length=1, max_length=50)
+    otp: str = Field(..., min_length=6, max_length=6)
+    new_password: str = Field(..., min_length=6, max_length=128)
+
 class ParticipantDirectoryItem(BaseModel):
     username: str
     full_name: str

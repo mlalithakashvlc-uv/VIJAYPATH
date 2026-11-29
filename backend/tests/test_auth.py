@@ -182,3 +182,90 @@ async def test_admin_can_update_participant_id_name_and_password():
                 },
                 headers=admin_headers,
             )
+
+
+@pytest.mark.asyncio
+async def test_forgot_password_otp_verification_flow():
+    transport = ASGITransport(app=app)
+    async with AsyncClient(transport=transport, base_url="http://test") as ac:
+        try:
+            # Role mismatch must be rejected
+            role_err = await ac.post("/api/auth/forgot-password/request-otp", json={
+                "username": "P002",
+                "role": "admin",
+            })
+            assert role_err.status_code == 403
+
+            # Step 1: Request OTP for P002
+            req_res = await ac.post("/api/auth/forgot-password/request-otp", json={
+                "username": "P002",
+                "role": "participant",
+            })
+            assert req_res.status_code == 200
+            otp_code = req_res.json()["preview_otp"]
+            assert len(otp_code) == 6
+
+            # Cannot reset before verifying OTP
+            premature = await ac.post("/api/auth/forgot-password/reset", json={
+                "username": "P002",
+                "otp": otp_code,
+                "new_password": "NewOtpPass@2026",
+            })
+            assert premature.status_code == 400
+
+            # Wrong OTP rejected
+            wrong_otp = "000000" if otp_code != "000000" else "999999"
+            bad_verify = await ac.post("/api/auth/forgot-password/verify-otp", json={
+                "username": "P002",
+                "otp": wrong_otp,
+            })
+            assert bad_verify.status_code == 400
+
+            # Step 2: Verify valid OTP
+            verify_res = await ac.post("/api/auth/forgot-password/verify-otp", json={
+                "username": "P002",
+                "otp": otp_code,
+            })
+            assert verify_res.status_code == 200
+            assert verify_res.json()["verified"] is True
+
+            # Step 3: Change password via verified OTP
+            reset_res = await ac.post("/api/auth/forgot-password/reset", json={
+                "username": "P002",
+                "otp": otp_code,
+                "new_password": "NewOtpPass@2026",
+            })
+            assert reset_res.status_code == 200
+
+            # Old password fails, new password succeeds
+            old_login = await ac.post("/api/auth/login", json={
+                "username": "P002",
+                "password": "Pass@P002",
+            })
+            assert old_login.status_code == 401
+
+            new_login = await ac.post("/api/auth/login", json={
+                "username": "P002",
+                "password": "NewOtpPass@2026",
+            })
+            assert new_login.status_code == 200
+
+            # Reusing consumed OTP fails
+            reuse_res = await ac.post("/api/auth/forgot-password/reset", json={
+                "username": "P002",
+                "otp": otp_code,
+                "new_password": "AnotherPass@2026",
+            })
+            assert reuse_res.status_code == 400
+        finally:
+            # Restore P002 default password cleanly
+            admin_login = await ac.post("/api/auth/login", json={
+                "username": "admin",
+                "password": "AdminPass@2026",
+            })
+            admin_headers = {"Authorization": f"Bearer {admin_login.json()['access_token']}"}
+            await ac.put(
+                "/api/auth/participants/P002",
+                json={"new_password": "Pass@P002"},
+                headers=admin_headers,
+            )
