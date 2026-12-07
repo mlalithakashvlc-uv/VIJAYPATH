@@ -8,7 +8,7 @@ interface AuthContextType {
   isAuthenticated: boolean;
   isLoading: boolean;
   role: UserRole | null;
-  login: (username: string, password: string) => Promise<UserRole>;
+  login: (username: string, password?: string) => Promise<UserRole>;
   updateProfileName: (fullName: string) => Promise<void>;
   logout: () => void;
 }
@@ -39,7 +39,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     loadUser();
   }, []);
 
-  const login = async (username: string, password: string): Promise<UserRole> => {
+  const login = async (username: string, password = ''): Promise<UserRole> => {
     const res = await api.login({ username, password });
     setAuthToken(res.access_token);
     setTokenState(res.access_token);

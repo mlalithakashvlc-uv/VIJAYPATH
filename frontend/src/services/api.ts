@@ -59,11 +59,11 @@ async function request<T>(endpoint: string, options: RequestInit = {}): Promise<
 }
 
 export const api = {
-  // Auth
-  login: (credentials: { username: string; password: string }) =>
+  // Auth (Passwordless Roll ID / Admin ID login)
+  login: (credentials: { username: string; password?: string }) =>
     request<{ access_token: string; role: 'admin' | 'participant'; username: string; full_name: string; user_id: string }>(
       '/auth/login',
-      { method: 'POST', body: JSON.stringify(credentials) }
+      { method: 'POST', body: JSON.stringify({ username: credentials.username, password: credentials.password || '' }) }
     ),
   getMyProfile: () => request<any>('/auth/me'),
   updateMyName: (full_name: string) =>
@@ -76,7 +76,7 @@ export const api = {
   getParticipants: () => request<any[]>('/auth/participants'),
   updateParticipant: (
     participant_id: string,
-    payload: { username?: string; full_name?: string; new_password?: string }
+    payload: { username?: string; full_name?: string }
   ) =>
     request<any>(`/auth/participants/${encodeURIComponent(participant_id)}`, {
       method: 'PUT',
@@ -86,31 +86,6 @@ export const api = {
     request<any>(`/auth/participants/${encodeURIComponent(participant_id)}`, {
       method: 'PUT',
       body: JSON.stringify({ full_name }),
-    }),
-  resetParticipantPassword: (participant_id: string, new_password: string) =>
-    request<{ message: string }>('/auth/reset-password', {
-      method: 'POST',
-      body: JSON.stringify({ participant_id, new_password }),
-    }),
-  requestForgotPasswordOtp: (payload: { username: string; email?: string; role?: 'admin' | 'participant' }) =>
-    request<{
-      message: string;
-      delivery_mode: 'email' | 'local_preview';
-      preview_otp?: string;
-      expires_in_seconds: number;
-    }>('/auth/forgot-password/request-otp', {
-      method: 'POST',
-      body: JSON.stringify(payload),
-    }),
-  verifyForgotPasswordOtp: (payload: { username: string; otp: string }) =>
-    request<{ verified: boolean; message: string }>('/auth/forgot-password/verify-otp', {
-      method: 'POST',
-      body: JSON.stringify(payload),
-    }),
-  resetPasswordWithOtp: (payload: { username: string; otp: string; new_password: string }) =>
-    request<{ message: string }>('/auth/forgot-password/reset', {
-      method: 'POST',
-      body: JSON.stringify(payload),
     }),
 
   // Question Papers
@@ -147,8 +122,10 @@ export const api = {
       method: 'PUT',
       body: JSON.stringify(settings),
     }),
+  deleteExam: (examId: string) =>
+    request<any>(`/exams/${examId}`, { method: 'DELETE' }),
 
-  // Participant Session
+  // Aspirant Session
   enterExamSession: (examId: string) => request<any>(`/session/${examId}/entry`),
   getExamQuestions: (examId: string) => request<any>(`/session/${examId}/questions`),
   getExamState: (examId: string) => request<any>(`/session/${examId}/state`),
@@ -187,7 +164,7 @@ export const api = {
   releaseResults: (examId: string) =>
     request<any>(`/monitoring/${examId}/release-results`, { method: 'POST' }),
 
-  // Reports & Analytics
+  // Reports, Exam Logs & Analytics
   getReportCard: (examId: string, participantId: string) =>
     request<any>(`/reports/${examId}/participant/${participantId}`),
   downloadReportCardPdf: (examId: string, participantId: string) =>
@@ -201,6 +178,19 @@ export const api = {
   exportResultsExcel: (examId: string) =>
     request<Blob>(`/reports/${examId}/export/excel`),
   getExamHistory: () => request<any[]>('/reports/history'),
+  getExamLogs: (params?: { status_filter?: string; search?: string }) => {
+    const qs = new URLSearchParams();
+    if (params?.status_filter) qs.set('status_filter', params.status_filter);
+    if (params?.search) qs.set('search', params.search);
+    const suffix = qs.toString() ? `?${qs.toString()}` : '';
+    return request<any[]>(`/reports/exam-logs${suffix}`);
+  },
+  clearSingleExamLog: (logId: string) =>
+    request<{ message: string }>(`/reports/exam-logs/${logId}`, { method: 'DELETE' }),
+  clearExamLogs: (scope: 'completed' | 'all' = 'completed') =>
+    request<{ message: string }>(`/reports/exam-logs?scope=${scope}`, { method: 'DELETE' }),
+  exportExamLogsCsv: () =>
+    request<Blob>('/reports/exam-logs/export/csv'),
   getComparisonAnalytics: (examId: string, sortBy = 'score') =>
     request<any>(`/analytics/${examId}/comparison?sort_by=${sortBy}`),
 };

@@ -1,8 +1,7 @@
 import React, { useState } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { AshokaEmblem } from '../components/AshokaEmblem';
-import { ForgotPasswordModal } from '../components/ForgotPasswordModal';
-import { Shield, Lock, User, ArrowLeft, AlertCircle } from 'lucide-react';
+import { Shield, User, ArrowLeft, AlertCircle } from 'lucide-react';
 
 interface AdminLoginPageProps {
   onBack: () => void;
@@ -12,10 +11,8 @@ interface AdminLoginPageProps {
 export const AdminLoginPage: React.FC<AdminLoginPageProps> = ({ onBack, onSuccess }) => {
   const { login } = useAuth();
   const [username, setUsername] = useState('admin');
-  const [password, setPassword] = useState('AdminPass@2026');
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
-  const [showForgotModal, setShowForgotModal] = useState(false);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -23,14 +20,14 @@ export const AdminLoginPage: React.FC<AdminLoginPageProps> = ({ onBack, onSucces
     setLoading(true);
 
     try {
-      const role = await login(username, password);
+      const role = await login(username.trim());
       if (role !== 'admin') {
         setError('Unauthorized: Account is not an administrator.');
         return;
       }
       onSuccess();
     } catch (err: any) {
-      setError(err.message || 'Login failed. Please check your credentials.');
+      setError(err.message || 'Sign-in failed. Please check your Controller ID.');
     } finally {
       setLoading(false);
     }
@@ -90,32 +87,6 @@ export const AdminLoginPage: React.FC<AdminLoginPageProps> = ({ onBack, onSucces
                 </div>
               </div>
 
-              <div>
-                <div className="flex items-center justify-between mb-1.5">
-                  <label className="block text-xs font-semibold text-amber-100/90">
-                    Secure Password
-                  </label>
-                  <button
-                    type="button"
-                    onClick={() => setShowForgotModal(true)}
-                    className="text-[11px] font-semibold text-amber-300 hover:text-amber-200 underline underline-offset-2 transition"
-                  >
-                    Forgot Password? (OTP)
-                  </button>
-                </div>
-                <div className="relative">
-                  <Lock className="absolute left-3.5 top-3 h-4 w-4 text-amber-400/70" />
-                  <input
-                    type="password"
-                    required
-                    value={password}
-                    onChange={(e) => setPassword(e.target.value)}
-                    placeholder="Enter controller password"
-                    className="w-full rounded-xl border border-amber-500/25 bg-[#081129]/90 pl-10 pr-4 py-2.5 text-sm text-white placeholder-slate-500 focus:border-amber-400 focus:ring-1 focus:ring-amber-400 outline-none transition"
-                  />
-                </div>
-              </div>
-
               <button
                 type="submit"
                 disabled={loading}
@@ -132,18 +103,6 @@ export const AdminLoginPage: React.FC<AdminLoginPageProps> = ({ onBack, onSucces
           </div>
         </div>
       </div>
-
-      <ForgotPasswordModal
-        isOpen={showForgotModal}
-        role="admin"
-        initialUsername={username}
-        onClose={() => setShowForgotModal(false)}
-        onSuccess={(uname, newPw) => {
-          setUsername(uname);
-          setPassword(newPw);
-          setError(null);
-        }}
-      />
     </div>
   );
 };

@@ -1,5 +1,4 @@
 import pytest
-import pytest_asyncio
 from httpx import AsyncClient, ASGITransport
 from backend.app.main import app
 from backend.app.config import settings
@@ -8,10 +7,7 @@ from backend.app.config import settings
 async def test_admin_login_success():
     transport = ASGITransport(app=app)
     async with AsyncClient(transport=transport, base_url="http://test") as ac:
-        res = await ac.post("/api/auth/login", json={
-            "username": "admin",
-            "password": "AdminPass@2026"
-        })
+        res = await ac.post("/api/auth/login", json={"username": "admin"})
         assert res.status_code == 200
         data = res.json()
         assert "access_token" in data
@@ -22,45 +18,40 @@ async def test_admin_login_success():
 async def test_invalid_login_rejected():
     transport = ASGITransport(app=app)
     async with AsyncClient(transport=transport, base_url="http://test") as ac:
-        res = await ac.post("/api/auth/login", json={
-            "username": "admin",
-            "password": "WrongPassword123"
-        })
+        res = await ac.post("/api/auth/login", json={"username": "NONEXISTENT_ID"})
         assert res.status_code == 401
 
 @pytest.mark.asyncio
-async def test_all_four_participants_can_login_independently():
+async def test_all_four_aspirants_can_login_independently():
     transport = ASGITransport(app=app)
     async with AsyncClient(transport=transport, base_url="http://test") as ac:
-        for p in settings.PARTICIPANTS:
-            res = await ac.post("/api/auth/login", json={
-                "username": p["id"],
-                "password": p["default_pw"]
-            })
-            assert res.status_code == 200, f"Participant {p['id']} failed to log in"
+        expected = [
+            ("IAS001", "JYOSHNA"),
+            ("IAS002", "AKASH"),
+            ("IAS003", "ISHAA"),
+            ("IAS004", "SAMYUKTHA"),
+        ]
+        for roll_id, full_name in expected:
+            res = await ac.post("/api/auth/login", json={"username": roll_id})
+            assert res.status_code == 200, f"Aspirant {roll_id} failed to log in"
             data = res.json()
             assert data["role"] == "participant"
-            assert data["username"] == p["id"]
+            assert data["username"] == roll_id
+            assert data["full_name"] == full_name
 
 @pytest.mark.asyncio
-async def test_participant_cannot_access_admin_endpoints():
+async def test_aspirant_cannot_access_admin_endpoints():
     transport = ASGITransport(app=app)
     async with AsyncClient(transport=transport, base_url="http://test") as ac:
-        # Login as P001
-        res = await ac.post("/api/auth/login", json={
-            "username": "P001",
-            "password": "Pass@P001"
-        })
+        res = await ac.post("/api/auth/login", json={"username": "IAS001"})
         token = res.json()["access_token"]
         headers = {"Authorization": f"Bearer {token}"}
 
-        # Attempt to access admin participants list
         admin_res = await ac.get("/api/auth/participants", headers=headers)
         assert admin_res.status_code == 403
 
-        # Attempt to rename another participant as non-admin
         rename_forbidden = await ac.put(
-            "/api/auth/participants/P002",
+            "/api/auth/participants/IAS002",
             json={"full_name": "Unauthorized Name"},
             headers=headers,
         )
@@ -68,204 +59,87 @@ async def test_participant_cannot_access_admin_endpoints():
 
 
 @pytest.mark.asyncio
-async def test_rename_participant_by_admin_and_self():
+async def test_rename_aspirant_by_admin_and_self():
     transport = ASGITransport(app=app)
     async with AsyncClient(transport=transport, base_url="http://test") as ac:
-        admin_login = await ac.post("/api/auth/login", json={
-            "username": "admin",
-            "password": "AdminPass@2026"
-        })
+        admin_login = await ac.post("/api/auth/login", json={"username": "admin"})
         admin_headers = {"Authorization": f"Bearer {admin_login.json()['access_token']}"}
 
-        # Fetch original name so we restore it at end
         orig_res = await ac.get("/api/auth/participants", headers=admin_headers)
         assert orig_res.status_code == 200
-        orig_name = next(p["full_name"] for p in orig_res.json() if p["username"] == "P001")
+        orig_name = next(p["full_name"] for p in orig_res.json() if p["username"] == "IAS001")
 
         try:
-            # Admin renames P001
             upd_res = await ac.put(
-                "/api/auth/participants/P001",
-                json={"full_name": "Aarav Sharma"},
+                "/api/auth/participants/IAS001",
+                json={"full_name": "JYOSHNA R."},
                 headers=admin_headers,
             )
             assert upd_res.status_code == 200
-            assert upd_res.json()["full_name"] == "Aarav Sharma"
+            assert upd_res.json()["full_name"] == "JYOSHNA R."
 
-            # Public directory reflects updated name
             dir_res = await ac.get("/api/auth/participant-directory")
             assert dir_res.status_code == 200
-            p1_entry = next(x for x in dir_res.json() if x["username"] == "P001")
-            assert p1_entry["full_name"] == "Aarav Sharma"
+            a1_entry = next(x for x in dir_res.json() if x["username"] == "IAS001")
+            assert a1_entry["full_name"] == "JYOSHNA R."
 
-            # Participant self-updates own name
-            p1_login = await ac.post("/api/auth/login", json={
-                "username": "P001",
-                "password": "Pass@P001"
-            })
-            p1_headers = {"Authorization": f"Bearer {p1_login.json()['access_token']}"}
+            a1_login = await ac.post("/api/auth/login", json={"username": "IAS001"})
+            a1_headers = {"Authorization": f"Bearer {a1_login.json()['access_token']}"}
             self_res = await ac.put(
                 "/api/auth/me",
-                json={"full_name": "Aarav S. IAS"},
-                headers=p1_headers,
+                json={"full_name": "JYOSHNA IAS"},
+                headers=a1_headers,
             )
             assert self_res.status_code == 200
-            assert self_res.json()["full_name"] == "Aarav S. IAS"
+            assert self_res.json()["full_name"] == "JYOSHNA IAS"
         finally:
             await ac.put(
-                "/api/auth/participants/P001",
+                "/api/auth/participants/IAS001",
                 json={"full_name": orig_name},
                 headers=admin_headers,
             )
 
 
 @pytest.mark.asyncio
-async def test_admin_can_update_participant_id_name_and_password():
+async def test_admin_can_update_aspirant_id_and_name():
     transport = ASGITransport(app=app)
     async with AsyncClient(transport=transport, base_url="http://test") as ac:
-        admin_login = await ac.post("/api/auth/login", json={
-            "username": "admin",
-            "password": "AdminPass@2026"
-        })
+        admin_login = await ac.post("/api/auth/login", json={"username": "admin"})
         admin_headers = {"Authorization": f"Bearer {admin_login.json()['access_token']}"}
 
         orig_res = await ac.get("/api/auth/participants", headers=admin_headers)
         assert orig_res.status_code == 200
-        orig_name = next(p["full_name"] for p in orig_res.json() if p["username"] == "P004")
+        orig_name = next(p["full_name"] for p in orig_res.json() if p["username"] == "IAS004")
 
         try:
-            # Duplicate ID conflict check (cannot rename P004 to P002)
+            # Duplicate ID conflict check
             conflict_res = await ac.put(
-                "/api/auth/participants/P004",
-                json={"username": "P002"},
+                "/api/auth/participants/IAS004",
+                json={"username": "IAS002"},
                 headers=admin_headers,
             )
             assert conflict_res.status_code == 409
 
-            # Update ID, Name, and Password together
             upd_res = await ac.put(
-                "/api/auth/participants/P004",
-                json={
-                    "username": "IAS_004",
-                    "full_name": "Meera Iyer",
-                    "new_password": "CustomPass@2026",
-                },
+                "/api/auth/participants/IAS004",
+                json={"username": "UPSC_004", "full_name": "SAMYUKTHA REDDY"},
                 headers=admin_headers,
             )
             assert upd_res.status_code == 200
             body = upd_res.json()
-            assert body["username"] == "IAS_004"
-            assert body["full_name"] == "Meera Iyer"
+            assert body["username"] == "UPSC_004"
+            assert body["full_name"] == "SAMYUKTHA REDDY"
 
-            # Old ID/password should fail login
-            old_login = await ac.post("/api/auth/login", json={
-                "username": "P004",
-                "password": "Pass@P004"
-            })
+            old_login = await ac.post("/api/auth/login", json={"username": "IAS004"})
             assert old_login.status_code == 401
 
-            # New ID and new password should succeed
-            new_login = await ac.post("/api/auth/login", json={
-                "username": "IAS_004",
-                "password": "CustomPass@2026"
-            })
+            new_login = await ac.post("/api/auth/login", json={"username": "UPSC_004"})
             assert new_login.status_code == 200
-            assert new_login.json()["username"] == "IAS_004"
-            assert new_login.json()["full_name"] == "Meera Iyer"
+            assert new_login.json()["username"] == "UPSC_004"
+            assert new_login.json()["full_name"] == "SAMYUKTHA REDDY"
         finally:
             await ac.put(
-                "/api/auth/participants/IAS_004",
-                json={
-                    "username": "P004",
-                    "full_name": orig_name,
-                    "new_password": "Pass@P004",
-                },
-                headers=admin_headers,
-            )
-
-
-@pytest.mark.asyncio
-async def test_forgot_password_otp_verification_flow():
-    transport = ASGITransport(app=app)
-    async with AsyncClient(transport=transport, base_url="http://test") as ac:
-        try:
-            # Role mismatch must be rejected
-            role_err = await ac.post("/api/auth/forgot-password/request-otp", json={
-                "username": "P002",
-                "role": "admin",
-            })
-            assert role_err.status_code == 403
-
-            # Step 1: Request OTP for P002
-            req_res = await ac.post("/api/auth/forgot-password/request-otp", json={
-                "username": "P002",
-                "role": "participant",
-            })
-            assert req_res.status_code == 200
-            otp_code = req_res.json()["preview_otp"]
-            assert len(otp_code) == 6
-
-            # Cannot reset before verifying OTP
-            premature = await ac.post("/api/auth/forgot-password/reset", json={
-                "username": "P002",
-                "otp": otp_code,
-                "new_password": "NewOtpPass@2026",
-            })
-            assert premature.status_code == 400
-
-            # Wrong OTP rejected
-            wrong_otp = "000000" if otp_code != "000000" else "999999"
-            bad_verify = await ac.post("/api/auth/forgot-password/verify-otp", json={
-                "username": "P002",
-                "otp": wrong_otp,
-            })
-            assert bad_verify.status_code == 400
-
-            # Step 2: Verify valid OTP
-            verify_res = await ac.post("/api/auth/forgot-password/verify-otp", json={
-                "username": "P002",
-                "otp": otp_code,
-            })
-            assert verify_res.status_code == 200
-            assert verify_res.json()["verified"] is True
-
-            # Step 3: Change password via verified OTP
-            reset_res = await ac.post("/api/auth/forgot-password/reset", json={
-                "username": "P002",
-                "otp": otp_code,
-                "new_password": "NewOtpPass@2026",
-            })
-            assert reset_res.status_code == 200
-
-            # Old password fails, new password succeeds
-            old_login = await ac.post("/api/auth/login", json={
-                "username": "P002",
-                "password": "Pass@P002",
-            })
-            assert old_login.status_code == 401
-
-            new_login = await ac.post("/api/auth/login", json={
-                "username": "P002",
-                "password": "NewOtpPass@2026",
-            })
-            assert new_login.status_code == 200
-
-            # Reusing consumed OTP fails
-            reuse_res = await ac.post("/api/auth/forgot-password/reset", json={
-                "username": "P002",
-                "otp": otp_code,
-                "new_password": "AnotherPass@2026",
-            })
-            assert reuse_res.status_code == 400
-        finally:
-            # Restore P002 default password cleanly
-            admin_login = await ac.post("/api/auth/login", json={
-                "username": "admin",
-                "password": "AdminPass@2026",
-            })
-            admin_headers = {"Authorization": f"Bearer {admin_login.json()['access_token']}"}
-            await ac.put(
-                "/api/auth/participants/P002",
-                json={"new_password": "Pass@P002"},
+                "/api/auth/participants/UPSC_004",
+                json={"username": "IAS004", "full_name": orig_name},
                 headers=admin_headers,
             )

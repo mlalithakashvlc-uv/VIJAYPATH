@@ -1,17 +1,18 @@
 from datetime import datetime, timezone, timedelta
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy import select
+from sqlalchemy import select, delete
 from sqlalchemy.orm import selectinload
-from typing import List, Optional
 
 from backend.app.database import get_db
 from backend.app.models.user import User
-from backend.app.models.paper import QuestionPaper, Question, PaperVersion
+from backend.app.models.paper import QuestionPaper, PaperVersion
 from backend.app.models.exam import Examination
+from backend.app.models.exam_log import ExamActivityLog
 from backend.app.schemas.exam import ExamCreate, ExamSettingsUpdate
 from backend.app.services.auth_service import get_current_user, require_admin
 from backend.app.services.ws_manager import ws_manager
+from backend.app.services.log_service import sync_exam_activity_log
 
 router = APIRouter(prefix="/api/exams", tags=["Examinations"])
 
@@ -41,8 +42,17 @@ async def create_examination(
                 detail=f"Question {q.question_number} has invalid correct answer '{q.correct_answer}'. Approve all questions before publishing."
             )
 
-    # Create immutable paper version snapshot
-    snapshot_questions = [q.to_dict(include_correct=True) for q in paper.questions]
+    # Create immutable paper version snapshot honoring exam's configured marking scheme
+    pos_marks = round(float(payload.positive_marks), 2)
+    neg_marks = round(abs(float(payload.negative_marking)), 2)
+
+    snapshot_questions = []
+    for q in paper.questions:
+        q_dict = q.to_dict(include_correct=True)
+        q_dict["marks"] = pos_marks
+        q_dict["negative_marks"] = neg_marks
+        snapshot_questions.append(q_dict)
+
     version = PaperVersion(
         paper_id=paper.id,
         version_number=len(paper.versions) + 1 if paper.versions else 1,
@@ -53,7 +63,7 @@ async def create_examination(
     db.add(version)
     await db.flush()
 
-    total_marks = sum(q.marks for q in paper.questions)
+    total_marks = round(sum(float(q["marks"]) for q in snapshot_questions), 2)
 
     # Parse scheduled start time
     sched_time = None
@@ -75,8 +85,8 @@ async def create_examination(
         total_questions=len(snapshot_questions),
         total_marks=total_marks,
         duration_minutes=payload.duration_minutes,
-        positive_marks=payload.positive_marks,
-        negative_marking=payload.negative_marking,
+        positive_marks=pos_marks,
+        negative_marking=neg_marks,
         scheduled_start_time=sched_time,
         deadline=deadline,
         status="scheduled",
@@ -90,7 +100,9 @@ async def create_examination(
     await db.commit()
     await db.refresh(exam)
 
-    # Broadcast exam scheduled event to all participants
+    await sync_exam_activity_log(db, exam.id)
+
+    # Broadcast exam scheduled event to all aspirants
     await ws_manager.broadcast_to_participants({
         "event": "exam_scheduled",
         "exam_id": exam.id,
@@ -147,7 +159,7 @@ async def update_exam_settings(
     if payload.positive_marks is not None:
         exam.positive_marks = payload.positive_marks
     if payload.negative_marking is not None:
-        exam.negative_marking = payload.negative_marking
+        exam.negative_marking = abs(payload.negative_marking)
     if payload.allow_return_previous is not None:
         exam.allow_return_previous = payload.allow_return_previous
     if payload.allow_change_answers is not None:
@@ -156,3 +168,20 @@ async def update_exam_settings(
     await db.commit()
     await db.refresh(exam)
     return exam.to_dict()
+
+@router.delete("/{exam_id}")
+async def delete_examination(
+    exam_id: str,
+    admin: User = Depends(require_admin),
+    db: AsyncSession = Depends(get_db)
+):
+    stmt = select(Examination).options(selectinload(Examination.attempts)).where(Examination.id == exam_id)
+    res = await db.execute(stmt)
+    exam = res.scalar_one_or_none()
+    if not exam:
+        raise HTTPException(status_code=404, detail="Examination not found")
+
+    await db.execute(delete(ExamActivityLog).where(ExamActivityLog.exam_id == exam_id))
+    await db.delete(exam)
+    await db.commit()
+    return {"message": "Examination and associated attempt/result records deleted successfully"}

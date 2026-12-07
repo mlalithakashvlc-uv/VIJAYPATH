@@ -113,7 +113,7 @@ export const CreateExam: React.FC<CreateExamProps> = ({
         <div>
           <h2 className="font-royal text-xl font-bold text-amber-50">Schedule UPSC Examination</h2>
           <p className="text-xs text-slate-300">
-            Publish an immutable examination session distributed in real-time to all 4 candidates (P001–P004).
+            Publish an immutable examination session distributed in real-time to all 4 aspirants (IAS001–IAS004).
           </p>
         </div>
       </div>
@@ -213,7 +213,7 @@ export const CreateExam: React.FC<CreateExamProps> = ({
 
           <div>
             <label className="block text-xs font-semibold text-amber-100/90 mb-1.5">
-              Candidate Instructions
+              Aspirant Instructions
             </label>
             <textarea
               rows={2}
@@ -253,13 +253,34 @@ export const CreateExam: React.FC<CreateExamProps> = ({
               </label>
               <input
                 type="number"
-                step="0.25"
+                step="any"
                 min="0"
                 required
                 value={negativeMarking}
-                onChange={(e) => setNegativeMarking(parseFloat(e.target.value) || 0)}
+                onChange={(e) => setNegativeMarking(Math.max(0, parseFloat(e.target.value) || 0))}
                 className="w-full rounded-xl border border-amber-500/25 bg-[#081129] px-3.5 py-2 text-xs text-white outline-none font-mono"
               />
+              <div className="flex flex-wrap gap-1.5 mt-1.5">
+                {[
+                  { label: 'None (0)', val: 0 },
+                  { label: '1/3 (0.33)', val: 0.33 },
+                  { label: '0.5', val: 0.5 },
+                  { label: 'UPSC GS (0.67)', val: 0.67 },
+                ].map((preset) => (
+                  <button
+                    key={preset.label}
+                    type="button"
+                    onClick={() => setNegativeMarking(preset.val)}
+                    className={`px-2 py-0.5 rounded text-[10px] font-mono border transition ${
+                      negativeMarking === preset.val
+                        ? 'bg-amber-500/20 border-amber-400 text-amber-200'
+                        : 'bg-[#081129] border-amber-500/20 text-slate-400 hover:text-amber-200'
+                    }`}
+                  >
+                    {preset.label}
+                  </button>
+                ))}
+              </div>
             </div>
           </div>
 

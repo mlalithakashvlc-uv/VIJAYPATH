@@ -10,6 +10,8 @@ from backend.app.config import settings
 from backend.app.database import get_db
 from backend.app.models.user import User
 from backend.app.models.paper import QuestionPaper, Question, PaperVersion
+from backend.app.models.exam import Examination
+from backend.app.models.exam_log import ExamActivityLog
 from backend.app.schemas.paper import (
     PaperSummaryResponse,
     PaperCreateManual,
@@ -298,6 +300,15 @@ async def delete_paper(
     if not paper:
         raise HTTPException(status_code=404, detail="Question paper not found")
 
+    # Cascade delete any examinations and exam activity logs linked to this paper
+    exam_stmt = select(Examination).options(selectinload(Examination.attempts)).where(Examination.paper_id == paper_id)
+    exam_res = await db.execute(exam_stmt)
+    linked_exams = exam_res.scalars().all()
+    for ex in linked_exams:
+        await db.execute(delete(ExamActivityLog).where(ExamActivityLog.exam_id == ex.id))
+        await db.delete(ex)
+    await db.flush()
+
     await db.delete(paper)
     await db.commit()
-    return {"message": "Question paper deleted successfully"}
+    return {"message": "Question paper and associated records deleted successfully"}

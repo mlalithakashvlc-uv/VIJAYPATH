@@ -54,6 +54,7 @@ export const ExamInterface: React.FC<ExamInterfaceProps> = ({
   const lastActiveTimestamp = useRef<number>(Date.now());
   const wsRef = useRef<WebSocket | null>(null);
   const isPausedRef = useRef<boolean>(false);
+  const hasAutoSubmittedRef = useRef<boolean>(false);
 
   useEffect(() => {
     async function initSession() {
@@ -159,7 +160,10 @@ export const ExamInterface: React.FC<ExamInterfaceProps> = ({
       setRemainingSeconds((prev) => {
         if (isPausedRef.current) return prev;
         if (prev <= 1) {
-          handleFinalSubmit();
+          if (!hasAutoSubmittedRef.current) {
+            hasAutoSubmittedRef.current = true;
+            handleFinalSubmit();
+          }
           return 0;
         }
         return prev - 1;

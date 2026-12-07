@@ -8,6 +8,7 @@ import { CreateExam } from './CreateExam';
 import { LiveExamMonitoring } from './LiveExamMonitoring';
 import { ComparisonAnalytics } from './ComparisonAnalytics';
 import { ExamHistory } from './ExamHistory';
+import { ExamLogs } from './ExamLogs';
 import { ParticipantsManagement } from './ParticipantsManagement';
 import {
   LayoutDashboard,
@@ -16,6 +17,7 @@ import {
   Activity,
   Award,
   History,
+  ClipboardList,
   Users,
   ArrowRight,
   Landmark
@@ -76,12 +78,13 @@ export const AdminDashboard: React.FC = () => {
 
   const navItems = [
     { id: 'overview', label: 'Overview', icon: LayoutDashboard },
-    { id: 'papers', label: 'Question Papers', icon: FileText },
+    { id: 'papers', label: 'Question Paper Archive', icon: FileText },
     { id: 'create_exam', label: 'Schedule Exam', icon: Calendar },
     { id: 'live_monitoring', label: 'Live Monitoring', icon: Activity },
     { id: 'comparison', label: 'Merit & Analytics', icon: Award },
     { id: 'history', label: 'Exam Archive', icon: History },
-    { id: 'participants', label: 'Candidates', icon: Users },
+    { id: 'exam_logs', label: 'Exam Logs', icon: ClipboardList },
+    { id: 'participants', label: 'Aspirants', icon: Users },
   ];
 
   return (
@@ -129,7 +132,7 @@ export const AdminDashboard: React.FC = () => {
                   Commission Examination Command Hub
                 </h1>
                 <p className="text-xs sm:text-sm text-slate-300 leading-relaxed mb-6">
-                  Upload and validate UPSC question papers, schedule simultaneous sessions for candidates P001–P004,
+                  Upload and validate UPSC question papers, schedule simultaneous sessions for aspirants IAS001–IAS004,
                   monitor live examination halls with disconnection recovery, and publish official merit lists.
                 </p>
                 <div className="flex flex-wrap items-center gap-3">
@@ -167,7 +170,7 @@ export const AdminDashboard: React.FC = () => {
                   <Calendar className="h-4 w-4 text-indigo-300" />
                 </div>
                 <div className="text-2xl font-bold font-mono text-amber-50">{stats.examsCount}</div>
-                <p className="text-[11px] text-slate-400 mt-1">Scheduled sessions</p>
+                <p className="text-[11px] text-slate-400 mt-1">Permanently stored</p>
               </div>
 
               <div className="rounded-2xl royal-card p-5">
@@ -231,8 +234,11 @@ export const AdminDashboard: React.FC = () => {
         {activeTab === 'history' && (
           <ExamHistory
             onSelectExam={(id) => handleOpenComparison(id)}
+            onMonitorExam={(id) => handleOpenLiveMonitoring(id)}
           />
         )}
+
+        {activeTab === 'exam_logs' && <ExamLogs />}
 
         {activeTab === 'participants' && <ParticipantsManagement />}
       </div>

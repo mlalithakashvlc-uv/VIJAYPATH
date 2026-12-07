@@ -33,7 +33,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onSelectRole }) => {
               onClick={() => onSelectRole('participant')}
               className="rounded-xl px-4 py-2 text-xs font-semibold text-amber-100 hover:text-white hover:bg-[#101e42] border border-amber-500/30 transition"
             >
-              Candidate Login
+              Aspirant Login
             </button>
             <button
               onClick={() => onSelectRole('admin')}
@@ -89,7 +89,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onSelectRole }) => {
             </h2>
             <p className="text-sm text-slate-300/85 mb-6 leading-relaxed">
               Upload UPSC question papers (PDF, CSV, Word, TXT), validate answer keys, launch simultaneous sessions,
-              monitor all 4 candidates live, and publish official merit rankings.
+              monitor all 4 aspirants live, and publish official merit rankings.
             </p>
             <div className="flex items-center space-x-2 text-sm font-bold text-amber-400 group-hover:translate-x-1 transition">
               <span>Enter Controller Console</span>
@@ -97,7 +97,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onSelectRole }) => {
             </div>
           </div>
 
-          {/* Candidate / Participant Card */}
+          {/* Aspirant / Participant Card */}
           <div
             onClick={() => onSelectRole('participant')}
             className="group cursor-pointer rounded-3xl royal-card-elevated p-8 hover:border-indigo-400/70 hover:shadow-indigo-500/15 transition-all duration-300"
@@ -107,18 +107,18 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onSelectRole }) => {
                 <Users className="h-7 w-7" />
               </div>
               <span className="text-[11px] font-bold uppercase tracking-widest text-indigo-200 bg-indigo-500/15 border border-indigo-400/30 px-3 py-1 rounded-full">
-                4 Candidates (P001–P004)
+                4 Aspirants (IAS001–IAS004)
               </span>
             </div>
             <h2 className="font-royal text-2xl font-bold text-amber-50 mb-3 group-hover:text-indigo-300 transition">
-              Candidate Examination Hall
+              Aspirant Examination Hall
             </h2>
             <p className="text-sm text-slate-300/85 mb-6 leading-relaxed">
-              Authenticate with Roll ID (P001–P004). Join the briefing room, attempt UPSC-style examinations with
+              Authenticate with Roll ID (IAS001–IAS004). Join the briefing room, attempt UPSC-style examinations with
               OMR question palette and offline sync, and inspect your official scorecard.
             </p>
             <div className="flex items-center space-x-2 text-sm font-bold text-indigo-300 group-hover:translate-x-1 transition">
-              <span>Sign in as Candidate</span>
+              <span>Sign in as Aspirant</span>
               <ArrowRight className="h-4 w-4" />
             </div>
           </div>

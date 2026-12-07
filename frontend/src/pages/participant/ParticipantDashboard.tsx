@@ -132,7 +132,7 @@ export const ParticipantDashboard: React.FC = () => {
 
       {currentView === 'dashboard' && (
         <main className="max-w-6xl w-full mx-auto px-4 sm:px-6 py-8 flex-1 space-y-8">
-          {/* Candidate Dossier Header Card */}
+          {/* Aspirant Dossier Header Card */}
           <div className="rounded-3xl royal-card-elevated p-6 sm:p-8 relative overflow-hidden">
             <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 relative z-10">
               <div className="flex items-center space-x-4">
@@ -141,7 +141,7 @@ export const ParticipantDashboard: React.FC = () => {
                 </div>
                 <div>
                   <span className="text-[11px] uppercase font-mono font-bold tracking-widest text-amber-400">
-                    UPSC Candidate Dossier
+                    UPSC Aspirant Dossier
                   </span>
                   {editingName ? (
                     <form onSubmit={handleSaveName} className="mt-1 flex flex-wrap items-center gap-2">
@@ -187,7 +187,7 @@ export const ParticipantDashboard: React.FC = () => {
                           setEditingName(true);
                           setNameError(null);
                         }}
-                        title="Change Candidate Name"
+                        title="Change Aspirant Name"
                         className="inline-flex items-center space-x-1 rounded-lg bg-amber-500/15 hover:bg-amber-500/25 border border-amber-400/30 px-2 py-1 text-[11px] font-semibold text-amber-200 transition"
                       >
                         <Edit3 className="h-3 w-3 text-amber-400" />
@@ -196,7 +196,7 @@ export const ParticipantDashboard: React.FC = () => {
                     </div>
                   )}
                   <p className="text-xs text-slate-300 font-mono mt-0.5">
-                    Roll / Participant ID: <strong className="text-amber-300">{user?.username}</strong>
+                    Roll / Aspirant ID: <strong className="text-amber-300">{user?.username}</strong>
                   </p>
                 </div>
               </div>

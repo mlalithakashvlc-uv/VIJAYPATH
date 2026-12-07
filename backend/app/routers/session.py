@@ -1,3 +1,4 @@
+import hashlib
 from datetime import datetime, timezone, timedelta
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -15,6 +16,7 @@ from backend.app.schemas.exam import AnswerSaveRequest, SyncAnswersRequest, Exam
 from backend.app.services.auth_service import get_current_user, require_participant
 from backend.app.services.eval_service import evaluate_participant_attempt
 from backend.app.services.ws_manager import ws_manager
+from backend.app.services.log_service import sync_exam_activity_log
 
 router = APIRouter(prefix="/api/session", tags=["Exam Session"])
 
@@ -88,6 +90,7 @@ async def enter_exam_session(
         await db.commit()
 
     rem_seconds = calculate_authoritative_remaining_seconds(exam, attempt)
+    await sync_exam_activity_log(db, exam.id)
 
     return {
         "exam": exam.to_dict(),
@@ -120,8 +123,14 @@ async def get_exam_questions_for_participant(
         raise HTTPException(status_code=500, detail="Frozen paper version missing.")
 
     # Answer Protection: Stripping correct_answer and explanations!
+    snapshot_list = list(paper_version.questions_snapshot)
+    if exam.randomize_questions:
+        snapshot_list.sort(
+            key=lambda q: hashlib.md5(f"{exam.id}:{user.username}:{q.get('question_number', 0)}".encode()).hexdigest()
+        )
+
     safe_questions = []
-    for q in paper_version.questions_snapshot:
+    for q in snapshot_list:
         safe_questions.append({
             "question_number": q["question_number"],
             "question_text": q["question_text"],
@@ -334,6 +343,7 @@ async def sync_offline_answers(
     await db.commit()
 
     rem_seconds = calculate_authoritative_remaining_seconds(exam, attempt)
+    await sync_exam_activity_log(db, exam.id)
 
     return {
         "status": "synced",
@@ -425,6 +435,7 @@ async def submit_examination(
     )
     db.add(result_obj)
     await db.commit()
+    await sync_exam_activity_log(db, exam.id)
 
     # Broadcast to admin live monitor
     await ws_manager.broadcast_to_admins({

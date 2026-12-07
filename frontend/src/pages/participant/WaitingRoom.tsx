@@ -90,7 +90,7 @@ export const WaitingRoom: React.FC<WaitingRoomProps> = ({
               Examination Briefing &amp; Waiting Room
             </h2>
             <p className="text-sm font-semibold text-amber-300 mb-6">
-              Candidate Roll ID: <span className="font-mono">{participantId}</span>
+              Aspirant Roll ID: <span className="font-mono">{participantId}</span>
             </p>
 
             <div className="p-4 rounded-2xl bg-[#081129]/80 border border-amber-500/20 text-left space-y-2 mb-6 text-xs text-slate-200">
@@ -114,7 +114,7 @@ export const WaitingRoom: React.FC<WaitingRoomProps> = ({
 
             <div className="p-4 rounded-xl bg-indigo-950/40 border border-amber-500/20 text-xs text-amber-100/90 text-left space-y-1.5">
               <p className="font-bold text-amber-300 uppercase tracking-wider text-[11px]">
-                Commission Instructions to Candidates:
+                Commission Instructions to Aspirants:
               </p>
               <ul className="list-disc pl-4 space-y-1 text-slate-300 text-[11px]">
                 <li>You are connected to the live UPSC examination channel. Do not close this browser tab.</li>

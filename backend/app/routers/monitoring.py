@@ -16,6 +16,7 @@ from backend.app.schemas.exam import ExamTimeExtension
 from backend.app.services.auth_service import require_admin
 from backend.app.services.eval_service import evaluate_participant_attempt
 from backend.app.services.ws_manager import ws_manager
+from backend.app.services.log_service import sync_exam_activity_log
 
 router = APIRouter(prefix="/api/monitoring", tags=["Admin Live Monitoring"])
 
@@ -132,8 +133,9 @@ async def start_exam(
 
     await db.commit()
     await db.refresh(exam)
+    await sync_exam_activity_log(db, exam.id)
 
-    # Notify all connected participants
+    # Notify all connected aspirants
     await ws_manager.broadcast_to_participants({
         "event": "exam_started",
         "exam_id": exam.id,
@@ -162,6 +164,7 @@ async def pause_exam(
     exam.status = "paused"
     exam.paused_at = datetime.now(timezone.utc)
     await db.commit()
+    await sync_exam_activity_log(db, exam.id)
 
     await ws_manager.broadcast_to_participants({
         "event": "exam_paused",
@@ -204,6 +207,7 @@ async def resume_exam(
     exam.status = "live"
     exam.paused_at = None
     await db.commit()
+    await sync_exam_activity_log(db, exam.id)
 
     await ws_manager.broadcast_to_participants({
         "event": "exam_resumed",
@@ -336,6 +340,7 @@ async def end_exam(
                 db.add(res_obj)
 
     await db.commit()
+    await sync_exam_activity_log(db, exam.id)
 
     await ws_manager.broadcast_to_participants({
         "event": "exam_ended",
@@ -360,6 +365,7 @@ async def release_results(
     exam.status = "results_released"
     exam.results_released_at = datetime.now(timezone.utc)
     await db.commit()
+    await sync_exam_activity_log(db, exam.id)
 
     await ws_manager.broadcast_to_participants({
         "event": "results_released",
@@ -367,4 +373,4 @@ async def release_results(
         "results_released_at": exam.results_released_at.isoformat()
     })
 
-    return {"message": "Results released successfully to all participants", "exam": exam.to_dict()}
+    return {"message": "Results released successfully to all aspirants", "exam": exam.to_dict()}

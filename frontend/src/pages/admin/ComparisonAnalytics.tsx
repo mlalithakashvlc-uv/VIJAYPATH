@@ -112,7 +112,7 @@ export const ComparisonAnalytics: React.FC<ComparisonAnalyticsProps> = ({
             <span>UPSC Merit List &amp; Comparative Analytics</span>
           </h2>
           <p className="text-xs text-slate-300">
-            Comparative performance matrix, scoring charts, subject benchmarks, and official candidate rankings.
+            Comparative performance matrix, scoring charts, subject benchmarks, and official aspirant rankings.
           </p>
         </div>
 
@@ -281,14 +281,14 @@ export const ComparisonAnalytics: React.FC<ComparisonAnalyticsProps> = ({
           {/* Detailed Full Comparison Table */}
           <div className="rounded-2xl royal-card overflow-hidden">
             <div className="p-4 border-b border-amber-500/20">
-              <h3 className="font-royal text-sm font-bold text-amber-100">Official 4-Candidate Merit Matrix</h3>
+              <h3 className="font-royal text-sm font-bold text-amber-100">Official 4-Aspirant Merit Matrix</h3>
             </div>
             <div className="overflow-x-auto">
               <table className="w-full text-left text-xs">
                 <thead className="bg-[#081129]/90 text-amber-300/80 uppercase tracking-wider font-semibold border-b border-amber-500/20">
                   <tr>
                     <th className="py-3 px-4">Rank</th>
-                    <th className="py-3 px-4">Candidate</th>
+                    <th className="py-3 px-4">Aspirant</th>
                     <th className="py-3 px-4">Marks</th>
                     <th className="py-3 px-4">Percentage</th>
                     <th className="py-3 px-4">Correct</th>

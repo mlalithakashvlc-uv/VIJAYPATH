@@ -93,7 +93,7 @@ export const ReportCard: React.FC<ReportCardProps> = ({
             onClick={onBackToDashboard}
             className="rounded-xl bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-400 hover:to-amber-500 px-5 py-2 text-xs font-extrabold text-slate-950 transition"
           >
-            Return to Candidate Dashboard
+            Return to Aspirant Dashboard
           </button>
         </div>
       </div>
@@ -113,7 +113,7 @@ export const ReportCard: React.FC<ReportCardProps> = ({
           className="inline-flex items-center space-x-1.5 text-xs font-semibold text-amber-200/80 hover:text-amber-200 transition"
         >
           <ArrowLeft className="h-4 w-4" />
-          <span>Candidate Dashboard</span>
+          <span>Aspirant Dashboard</span>
         </button>
 
         <div className="flex items-center space-x-3">

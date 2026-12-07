@@ -15,12 +15,12 @@ class Settings:
     ADMIN_DEFAULT_USER: str = os.getenv("ADMIN_DEFAULT_USER", "admin")
     ADMIN_DEFAULT_PASSWORD: str = os.getenv("ADMIN_DEFAULT_PASSWORD", "AdminPass@2026")
     
-    # 4 Participants
+    # 4 Default Aspirants
     PARTICIPANTS = [
-        {"id": "P001", "name": "Participant 01 (Alice)", "default_pw": "Pass@P001"},
-        {"id": "P002", "name": "Participant 02 (Bob)", "default_pw": "Pass@P002"},
-        {"id": "P003", "name": "Participant 03 (Charlie)", "default_pw": "Pass@P003"},
-        {"id": "P004", "name": "Participant 04 (Diana)", "default_pw": "Pass@P004"},
+        {"id": "IAS001", "name": "JYOSHNA", "default_pw": "Pass@IAS001"},
+        {"id": "IAS002", "name": "AKASH", "default_pw": "Pass@IAS002"},
+        {"id": "IAS003", "name": "ISHAA", "default_pw": "Pass@IAS003"},
+        {"id": "IAS004", "name": "SAMYUKTHA", "default_pw": "Pass@IAS004"},
     ]
 
 settings = Settings()

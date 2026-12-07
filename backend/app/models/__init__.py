@@ -4,7 +4,7 @@ from backend.app.models.exam import Examination
 from backend.app.models.attempt import ExamAttempt, ParticipantAnswer, QuestionTimingLog
 from backend.app.models.result import EvaluationResult
 from backend.app.models.audit import AuditLog
-from backend.app.models.otp import PasswordResetOTP
+from backend.app.models.exam_log import ExamActivityLog
 
 __all__ = [
     "User",
@@ -17,5 +17,5 @@ __all__ = [
     "QuestionTimingLog",
     "EvaluationResult",
     "AuditLog",
-    "PasswordResetOTP",
+    "ExamActivityLog",
 ]

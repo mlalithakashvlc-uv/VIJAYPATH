@@ -8,6 +8,7 @@ sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..")
 from sqlalchemy import select, func
 from backend.app.database import engine, Base, AsyncSessionLocal
 from backend.app.models.user import User
+import backend.app.models  # noqa: F401 - ensure all tables are registered
 from backend.app.services.auth_service import get_password_hash
 from backend.app.config import settings
 
@@ -27,7 +28,7 @@ async def seed_database():
                 username=settings.ADMIN_DEFAULT_USER,
                 hashed_password=get_password_hash(settings.ADMIN_DEFAULT_PASSWORD),
                 role="admin",
-                full_name="System Administrator",
+                full_name="Controller of Examinations",
                 is_active=True
             )
             session.add(admin)
@@ -35,12 +36,12 @@ async def seed_database():
         else:
             print(f"Admin account already exists: {admin.username}")
 
-        # Seed default 4 participants only if the participant roster is not yet initialized
+        # Seed default 4 aspirants only if the aspirant roster is not yet initialized
         existing_count = await session.scalar(
             select(func.count()).select_from(User).where(User.role == "participant")
         )
         if existing_count and existing_count >= len(settings.PARTICIPANTS):
-            print(f"Participant roster already initialized ({existing_count} accounts).")
+            print(f"Aspirant roster already initialized ({existing_count} accounts).")
         else:
             for p in settings.PARTICIPANTS:
                 p_stmt = select(User).where(User.username == p["id"])
@@ -55,9 +56,9 @@ async def seed_database():
                         is_active=True
                     )
                     session.add(participant)
-                    print(f"Created Participant: {p['id']} ({p['name']})")
+                    print(f"Created Aspirant: {p['id']} ({p['name']})")
                 else:
-                    print(f"Participant already exists: {participant.username}")
+                    print(f"Aspirant already exists: {participant.username}")
 
         await session.commit()
     print("Database initialization and user seeding complete!")

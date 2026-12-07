@@ -20,6 +20,10 @@ export const QuestionPapers: React.FC<QuestionPapersProps> = ({ onOpenPreview, o
   const [manualDescription, setManualDescription] = useState('');
   const [rawText, setRawText] = useState('');
 
+  // Confirm delete modal state
+  const [deleteTarget, setDeleteTarget] = useState<QuestionPaper | null>(null);
+  const [deleting, setDeleting] = useState(false);
+
   const loadPapers = async () => {
     try {
       setLoading(true);
@@ -91,13 +95,19 @@ export const QuestionPapers: React.FC<QuestionPapersProps> = ({ onOpenPreview, o
     }
   };
 
-  const handleDeletePaper = async (paperId: string) => {
-    if (!confirm('Are you sure you want to delete this question paper?')) return;
+  const handleConfirmDelete = async () => {
+    if (!deleteTarget) return;
+    setDeleting(true);
+    setError(null);
     try {
-      await api.deletePaper(paperId);
-      setPapers(papers.filter((p) => p.id !== paperId));
+      await api.deletePaper(deleteTarget.id);
+      setPapers((prev) => prev.filter((p) => p.id !== deleteTarget.id));
+      setSuccess(`Deleted question paper "${deleteTarget.title}" and its associated records.`);
+      setDeleteTarget(null);
     } catch (err: any) {
-      alert(err.message || 'Failed to delete paper');
+      setError(err.message || 'Failed to delete paper');
+    } finally {
+      setDeleting(false);
     }
   };
 
@@ -106,9 +116,9 @@ export const QuestionPapers: React.FC<QuestionPapersProps> = ({ onOpenPreview, o
       {/* Header & Action Bar */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
-          <h2 className="font-royal text-xl font-bold text-amber-50">UPSC Question Paper Bank</h2>
+          <h2 className="font-royal text-xl font-bold text-amber-50">Question Paper Archive</h2>
           <p className="text-xs text-slate-300">
-            Upload question papers in PDF, CSV, Word (DOC/DOCX), or TXT formats with OCR &amp; structured parsing.
+            All uploaded question papers (PDF, CSV, Word DOC/DOCX, TXT) are permanently stored until manually deleted.
           </p>
         </div>
         <div className="flex items-center space-x-3">
@@ -220,11 +230,12 @@ export const QuestionPapers: React.FC<QuestionPapersProps> = ({ onOpenPreview, o
                           <ArrowRight className="h-3 w-3" />
                         </button>
                         <button
-                          onClick={() => handleDeletePaper(p.id)}
-                          className="p-1 rounded-lg hover:bg-rose-950/60 text-slate-400 hover:text-rose-400 transition"
+                          onClick={() => setDeleteTarget(p)}
+                          className="inline-flex items-center space-x-1 rounded-lg bg-rose-950/60 hover:bg-rose-900/80 text-rose-200 border border-rose-700/50 px-2.5 py-1 text-xs font-semibold transition"
                           title="Delete Paper"
                         >
-                          <Trash2 className="h-3.5 w-3.5" />
+                          <Trash2 className="h-3 w-3" />
+                          <span>Delete</span>
                         </button>
                       </div>
                     </td>
@@ -235,6 +246,42 @@ export const QuestionPapers: React.FC<QuestionPapersProps> = ({ onOpenPreview, o
           </table>
         </div>
       </div>
+
+      {/* Confirm Delete Paper Modal */}
+      {deleteTarget && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#030712]/85 backdrop-blur-sm">
+          <div className="w-full max-w-md rounded-2xl royal-card-elevated overflow-hidden shadow-2xl">
+            <div className="h-[3px] w-full tricolor-bar" />
+            <div className="p-6 space-y-4">
+              <div className="flex items-center space-x-3">
+                <AlertTriangle className="h-6 w-6 text-rose-400 shrink-0" />
+                <h3 className="font-royal text-lg font-bold text-amber-50">Delete Question Paper</h3>
+              </div>
+              <p className="text-xs text-slate-300 leading-relaxed">
+                Are you sure you want to permanently delete <strong className="text-amber-100">{deleteTarget.title}</strong>? Any exams, attempts, and scorecards created from this question paper will also be permanently deleted.
+              </p>
+              <div className="flex justify-end space-x-3 pt-2">
+                <button
+                  type="button"
+                  disabled={deleting}
+                  onClick={() => setDeleteTarget(null)}
+                  className="rounded-xl px-4 py-2 text-xs font-semibold text-slate-200 hover:bg-[#13224a] border border-amber-500/25 transition"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  disabled={deleting}
+                  onClick={handleConfirmDelete}
+                  className="rounded-xl bg-rose-600 hover:bg-rose-500 px-5 py-2 text-xs font-bold text-white transition disabled:opacity-50"
+                >
+                  {deleting ? 'Deleting...' : 'Delete Permanently'}
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Manual / Paste Text Modal */}
       {showManualModal && (

@@ -76,7 +76,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                   {user.username}
                 </p>
                 <p className="text-[10px] text-amber-300/80 uppercase tracking-wider">
-                  {user.role === 'admin' ? 'Controller' : 'Candidate'}
+                  {user.role === 'admin' ? 'Controller' : 'Aspirant'}
                 </p>
               </div>
             </div>

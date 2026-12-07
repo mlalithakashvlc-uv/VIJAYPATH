@@ -129,7 +129,7 @@ export const LiveExamMonitoring: React.FC<LiveExamMonitoringProps> = ({
     try {
       const res = await api.pauseExam(examId);
       setExam(res.exam);
-      setNotification('Examination paused. Timers frozen across all candidate terminals.');
+      setNotification('Examination paused. Timers frozen across all aspirant terminals.');
     } catch (err: any) {
       alert(err.message || 'Failed to pause exam');
     } finally {
@@ -169,7 +169,7 @@ export const LiveExamMonitoring: React.FC<LiveExamMonitoringProps> = ({
   };
 
   const handleEndExam = async () => {
-    if (!confirm('End examination now? All in-progress candidate attempts will be locked and automatically evaluated.')) return;
+    if (!confirm('End examination now? All in-progress aspirant attempts will be locked and automatically evaluated.')) return;
     setActionLoading(true);
     try {
       const res = await api.endExam(examId);
@@ -184,7 +184,7 @@ export const LiveExamMonitoring: React.FC<LiveExamMonitoringProps> = ({
   };
 
   const handleReleaseResults = async () => {
-    if (!confirm('Release results to candidates? Individual scorecards and official solutions will become accessible.')) return;
+    if (!confirm('Release results to aspirants? Individual scorecards and official solutions will become accessible.')) return;
     setActionLoading(true);
     try {
       const res = await api.releaseResults(examId);
@@ -201,7 +201,7 @@ export const LiveExamMonitoring: React.FC<LiveExamMonitoringProps> = ({
   if (!examId) {
     return (
       <div className="rounded-2xl royal-card p-10 text-center text-sm text-slate-300">
-        No examination selected yet. Schedule an examination or select one from the Exam Archive to monitor candidates live.
+        No examination selected yet. Schedule an examination or select one from the Exam Archive to monitor aspirants live.
       </div>
     );
   }
@@ -343,7 +343,7 @@ export const LiveExamMonitoring: React.FC<LiveExamMonitoringProps> = ({
         <div className="p-4 border-b border-amber-500/20 flex items-center justify-between">
           <h3 className="font-royal text-sm font-bold text-amber-100 flex items-center space-x-2">
             <Users className="h-4 w-4 text-amber-400" />
-            <span>Simultaneous Candidate Monitoring (4 Roll Accounts)</span>
+            <span>Simultaneous Aspirant Monitoring (4 Roll Accounts)</span>
           </h3>
           <span className="text-xs text-amber-200/70">
             Real-Time WebSocket Feed
@@ -354,7 +354,7 @@ export const LiveExamMonitoring: React.FC<LiveExamMonitoringProps> = ({
           <table className="w-full text-left text-xs">
             <thead className="bg-[#081129]/90 text-amber-300/80 uppercase tracking-wider font-semibold border-b border-amber-500/20">
               <tr>
-                <th className="py-3 px-4">Roll ID / Candidate</th>
+                <th className="py-3 px-4">Roll ID / Aspirant</th>
                 <th className="py-3 px-4">Connection</th>
                 <th className="py-3 px-4">Hall Status</th>
                 <th className="py-3 px-4">Progress</th>
@@ -367,7 +367,7 @@ export const LiveExamMonitoring: React.FC<LiveExamMonitoringProps> = ({
               {loading ? (
                 <tr>
                   <td colSpan={7} className="py-8 text-center text-amber-200/60">
-                    Loading live candidate telemetry...
+                    Loading live aspirant telemetry...
                   </td>
                 </tr>
               ) : (
@@ -454,7 +454,7 @@ export const LiveExamMonitoring: React.FC<LiveExamMonitoringProps> = ({
           <div className="w-full max-w-md rounded-2xl royal-card-elevated p-6 shadow-2xl">
             <h3 className="font-royal text-lg font-bold text-amber-50 mb-2">Grant Examination Extension</h3>
             <p className="text-xs text-slate-300 mb-4">
-              Add extra examination time either globally or to a specific candidate roll number.
+              Add extra examination time either globally or to a specific aspirant roll number.
             </p>
             <form onSubmit={handleExtendDuration} className="space-y-4">
               <div>
@@ -464,7 +464,7 @@ export const LiveExamMonitoring: React.FC<LiveExamMonitoringProps> = ({
                   onChange={(e) => setExtendTarget(e.target.value)}
                   className="w-full rounded-xl border border-amber-500/25 bg-[#081129] px-3.5 py-2 text-xs text-white outline-none"
                 >
-                  <option value="all">All 4 Candidates (Global Extension)</option>
+                  <option value="all">All 4 Aspirants (Global Extension)</option>
                   {participants.map((p) => (
                     <option key={p.participant_id} value={p.participant_id}>
                       {p.participant_id} ({p.name})

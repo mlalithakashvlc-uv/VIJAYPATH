@@ -1,30 +1,50 @@
 import React, { useState, useEffect } from 'react';
 import { api } from '../../services/api';
-import { History, Search, Eye } from 'lucide-react';
+import { History, Search, Eye, Trash2, AlertTriangle, CheckCircle2, Activity } from 'lucide-react';
 
 interface ExamHistoryProps {
   onSelectExam: (examId: string) => void;
+  onMonitorExam?: (examId: string) => void;
 }
 
-export const ExamHistory: React.FC<ExamHistoryProps> = ({ onSelectExam }) => {
+export const ExamHistory: React.FC<ExamHistoryProps> = ({ onSelectExam, onMonitorExam }) => {
   const [history, setHistory] = useState<any[]>([]);
   const [search, setSearch] = useState('');
   const [loading, setLoading] = useState(true);
+  const [deleteTarget, setDeleteTarget] = useState<any | null>(null);
+  const [deleting, setDeleting] = useState(false);
+  const [successMsg, setSuccessMsg] = useState<string | null>(null);
+
+  const loadHistory = async () => {
+    try {
+      setLoading(true);
+      const data = await api.getExamHistory();
+      setHistory(data);
+    } catch (err: any) {
+      console.error(err);
+    } finally {
+      setLoading(false);
+    }
+  };
 
   useEffect(() => {
-    async function load() {
-      try {
-        setLoading(true);
-        const data = await api.getExamHistory();
-        setHistory(data);
-      } catch (err: any) {
-        console.error(err);
-      } finally {
-        setLoading(false);
-      }
-    }
-    load();
+    loadHistory();
   }, []);
+
+  const handleConfirmDelete = async () => {
+    if (!deleteTarget) return;
+    setDeleting(true);
+    try {
+      await api.deleteExam(deleteTarget.id);
+      setHistory((prev) => prev.filter((item) => item.exam.id !== deleteTarget.id));
+      setSuccessMsg(`Deleted examination "${deleteTarget.title}" and its associated records.`);
+      setDeleteTarget(null);
+    } catch (err: any) {
+      alert(err.message || 'Failed to delete examination');
+    } finally {
+      setDeleting(false);
+    }
+  };
 
   const filteredHistory = history.filter((item) =>
     item.exam.title.toLowerCase().includes(search.toLowerCase())
@@ -36,10 +56,10 @@ export const ExamHistory: React.FC<ExamHistoryProps> = ({ onSelectExam }) => {
         <div>
           <h2 className="font-royal text-xl font-bold text-amber-50 flex items-center space-x-2">
             <History className="h-5 w-5 text-amber-400" />
-            <span>UPSC Examination Archive &amp; Records</span>
+            <span>UPSC Examination Archive &amp; Tests</span>
           </h2>
           <p className="text-xs text-slate-300">
-            Immutable records of past examinations, candidate evaluations, audit timestamps, and official scorecards.
+            All scheduled and completed tests are permanently stored. Manage, inspect analytics, or manually delete unwanted tests.
           </p>
         </div>
 
@@ -55,6 +75,13 @@ export const ExamHistory: React.FC<ExamHistoryProps> = ({ onSelectExam }) => {
           />
         </div>
       </div>
+
+      {successMsg && (
+        <div className="flex items-center space-x-2 rounded-xl bg-emerald-950/60 border border-emerald-700/60 p-3 text-xs text-emerald-200">
+          <CheckCircle2 className="h-4 w-4 text-emerald-400 shrink-0" />
+          <span>{successMsg}</span>
+        </div>
+      )}
 
       <div className="rounded-2xl royal-card overflow-hidden">
         <div className="overflow-x-auto">
@@ -73,7 +100,7 @@ export const ExamHistory: React.FC<ExamHistoryProps> = ({ onSelectExam }) => {
               {loading ? (
                 <tr>
                   <td colSpan={6} className="py-8 text-center text-amber-200/60">
-                    Loading historical examinations...
+                    Loading examination archive...
                   </td>
                 </tr>
               ) : filteredHistory.length === 0 ? (
@@ -88,7 +115,7 @@ export const ExamHistory: React.FC<ExamHistoryProps> = ({ onSelectExam }) => {
                   const resList = item.results || [];
                   const avgScore =
                     resList.length > 0
-                      ? (resList.reduce((acc: number, cur: any) => acc + cur.total_score, 0) / resList.length).toFixed(1)
+                      ? (resList.reduce((acc: number, cur: any) => acc + cur.total_score, 0) / resList.length).toFixed(2)
                       : 'N/A';
 
                   return (
@@ -119,13 +146,32 @@ export const ExamHistory: React.FC<ExamHistoryProps> = ({ onSelectExam }) => {
                         {avgScore} / {e.total_marks}
                       </td>
                       <td className="py-3 px-4 text-right">
-                        <button
-                          onClick={() => onSelectExam(e.id)}
-                          className="inline-flex items-center space-x-1 rounded-lg bg-amber-500/15 hover:bg-amber-500/25 text-amber-300 border border-amber-400/30 px-2.5 py-1 text-xs font-semibold transition"
-                        >
-                          <Eye className="h-3 w-3" />
-                          <span>Open Merit Analytics</span>
-                        </button>
+                        <div className="flex items-center justify-end space-x-2">
+                          {onMonitorExam && (
+                            <button
+                              onClick={() => onMonitorExam(e.id)}
+                              className="inline-flex items-center space-x-1 rounded-lg bg-indigo-500/15 hover:bg-indigo-500/25 text-indigo-200 border border-indigo-400/30 px-2.5 py-1 text-xs font-semibold transition"
+                            >
+                              <Activity className="h-3 w-3" />
+                              <span>Monitor</span>
+                            </button>
+                          )}
+                          <button
+                            onClick={() => onSelectExam(e.id)}
+                            className="inline-flex items-center space-x-1 rounded-lg bg-amber-500/15 hover:bg-amber-500/25 text-amber-300 border border-amber-400/30 px-2.5 py-1 text-xs font-semibold transition"
+                          >
+                            <Eye className="h-3 w-3" />
+                            <span>Analytics</span>
+                          </button>
+                          <button
+                            onClick={() => setDeleteTarget(e)}
+                            className="inline-flex items-center space-x-1 rounded-lg bg-rose-950/60 hover:bg-rose-900/80 text-rose-200 border border-rose-700/50 px-2.5 py-1 text-xs font-semibold transition"
+                            title="Delete Examination"
+                          >
+                            <Trash2 className="h-3 w-3" />
+                            <span>Delete</span>
+                          </button>
+                        </div>
                       </td>
                     </tr>
                   );
@@ -135,6 +181,42 @@ export const ExamHistory: React.FC<ExamHistoryProps> = ({ onSelectExam }) => {
           </table>
         </div>
       </div>
+
+      {/* Confirm Delete Exam Modal */}
+      {deleteTarget && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#030712]/85 backdrop-blur-sm">
+          <div className="w-full max-w-md rounded-2xl royal-card-elevated overflow-hidden shadow-2xl">
+            <div className="h-[3px] w-full tricolor-bar" />
+            <div className="p-6 space-y-4">
+              <div className="flex items-center space-x-3">
+                <AlertTriangle className="h-6 w-6 text-rose-400 shrink-0" />
+                <h3 className="font-royal text-lg font-bold text-amber-50">Delete Examination</h3>
+              </div>
+              <p className="text-xs text-slate-300 leading-relaxed">
+                Are you sure you want to permanently delete <strong className="text-amber-100">{deleteTarget.title}</strong>? All aspirant attempts, answers, scorecards, and log records for this test will be permanently removed.
+              </p>
+              <div className="flex justify-end space-x-3 pt-2">
+                <button
+                  type="button"
+                  disabled={deleting}
+                  onClick={() => setDeleteTarget(null)}
+                  className="rounded-xl px-4 py-2 text-xs font-semibold text-slate-200 hover:bg-[#13224a] border border-amber-500/25 transition"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  disabled={deleting}
+                  onClick={handleConfirmDelete}
+                  className="rounded-xl bg-rose-600 hover:bg-rose-500 px-5 py-2 text-xs font-bold text-white transition disabled:opacity-50"
+                >
+                  {deleting ? 'Deleting...' : 'Delete Permanently'}
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 };

@@ -10,11 +10,11 @@ from backend.seed import seed_database
 
 def main():
     print("================================================================")
-    print("  REAL-TIME INTERACTIVE QUIZ & EXAMINATION PLATFORM")
+    print("  UPSC INTERACTIVE EXAMINATION & ASSESSMENT PLATFORM")
     print("================================================================")
-    
-    # 1. Run database initialization and user seeding
-    print("\n[1/2] Verifying database and user seeding...")
+
+    # 1. Run database initialization and aspirant seeding
+    print("\n[1/2] Verifying database and aspirant seeding...")
     asyncio.run(seed_database())
 
     # 2. Start Uvicorn Server
@@ -24,8 +24,8 @@ def main():
     print(f"\n[2/2] Launching application on http://{host}:{port}")
     print(f"      - Web Application: http://{host}:{port}/")
     print(f"      - API Documentation (Swagger): http://{host}:{port}/docs")
-    print("      - Admin Account: admin / AdminPass@2026")
-    print("      - 4 Participant Accounts: P001..P004 (Pass@P001 .. Pass@P004)\n")
+    print("      - Controller Account: admin (passwordless Roll/ID sign-in)")
+    print("      - 4 Aspirant Accounts: IAS001 (JYOSHNA), IAS002 (AKASH), IAS003 (ISHAA), IAS004 (SAMYUKTHA)\n")
 
     uvicorn.run("backend.app.main:app", host=host, port=port, log_level="info")
 

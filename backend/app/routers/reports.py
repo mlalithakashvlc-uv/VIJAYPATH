@@ -1,33 +1,147 @@
 from fastapi import APIRouter, Depends, HTTPException, status, Response
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy import select, and_
+from sqlalchemy import select, and_, update
 from sqlalchemy.orm import selectinload
-from typing import List, Optional
+from typing import Optional
 
 from backend.app.database import get_db
 from backend.app.models.user import User
 from backend.app.models.exam import Examination
 from backend.app.models.result import EvaluationResult
 from backend.app.models.attempt import ExamAttempt
+from backend.app.models.exam_log import ExamActivityLog
 from backend.app.services.auth_service import get_current_user, require_admin
 from backend.app.services.pdf_service import generate_report_card_pdf, generate_mistake_review_pdf
 from backend.app.services.export_service import generate_results_csv, generate_results_excel
+from backend.app.services.log_service import sync_exam_activity_log
 
 router = APIRouter(prefix="/api/reports", tags=["Reports & Analytics"])
 
 def check_report_access(exam: Examination, participant_id: str, current_user: User):
-    """Enforces strict participant isolation and result-release policy"""
+    """Enforces strict aspirant isolation and result-release policy"""
     if current_user.role == "participant":
         if current_user.username != participant_id:
             raise HTTPException(
                 status_code=status.HTTP_403_FORBIDDEN,
-                detail="Access denied: You cannot view another participant's report card."
+                detail="Access denied: You cannot view another aspirant's report card."
             )
         if exam.status != "results_released":
             raise HTTPException(
                 status_code=status.HTTP_403_FORBIDDEN,
-                detail="Results for this examination have not been released by the administrator yet."
+                detail="Results for this examination have not been released by the Controller yet."
             )
+
+@router.get("/exam-logs")
+async def get_exam_activity_logs(
+    status_filter: Optional[str] = None,
+    search: Optional[str] = None,
+    admin: User = Depends(require_admin),
+    db: AsyncSession = Depends(get_db)
+):
+    """Return comprehensive exam activity logs, backfilling any unlogged exams automatically."""
+    existing_log_res = await db.execute(select(ExamActivityLog.exam_id))
+    logged_exam_ids = {row[0] for row in existing_log_res.all()}
+
+    exams_res = await db.execute(select(Examination).order_by(Examination.created_at.desc()))
+    all_exams = exams_res.scalars().all()
+    for ex in all_exams:
+        if ex.id not in logged_exam_ids:
+            await sync_exam_activity_log(db, ex.id)
+
+    stmt = select(ExamActivityLog).where(ExamActivityLog.is_cleared == False).order_by(
+        ExamActivityLog.created_at.desc()
+    )
+    res = await db.execute(stmt)
+    logs = [log.to_dict() for log in res.scalars().all()]
+
+    if status_filter and status_filter != "all":
+        logs = [l for l in logs if l["status"] == status_filter]
+
+    if search and search.strip():
+        q = search.strip().lower()
+        filtered = []
+        for l in logs:
+            in_title = q in (l.get("exam_title") or "").lower() or q in (l.get("paper_title") or "").lower()
+            in_id = q in (l.get("exam_id") or "").lower()
+            in_attendees = any(
+                q in (a.get("name") or "").lower() or q in (a.get("roll_id") or "").lower()
+                for a in (l.get("attendees") or [])
+            )
+            if in_title or in_id or in_attendees:
+                filtered.append(l)
+        logs = filtered
+
+    return logs
+
+@router.get("/exam-logs/export/csv")
+async def export_exam_logs_csv(
+    admin: User = Depends(require_admin),
+    db: AsyncSession = Depends(get_db)
+):
+    stmt = select(ExamActivityLog).where(ExamActivityLog.is_cleared == False).order_by(
+        ExamActivityLog.created_at.desc()
+    )
+    res = await db.execute(stmt)
+    logs = [log.to_dict() for log in res.scalars().all()]
+
+    records = []
+    for l in logs:
+        attendees = l.get("attendees") or []
+        attendees_summary = "; ".join(
+            f"{a.get('name')} ({a.get('roll_id')}): {a.get('status')} | Score: {a.get('score') if a.get('score') is not None else 'N/A'}/{a.get('max_marks')}"
+            for a in attendees
+        ) or "No aspirants attended"
+        records.append({
+            "Exam ID": l.get("exam_id"),
+            "Exam Title": l.get("exam_title"),
+            "Question Paper": l.get("paper_title"),
+            "Status": l.get("status"),
+            "Conducted Date": l.get("conducted_date") or "N/A",
+            "Start Time": l.get("start_time") or "N/A",
+            "End Time": l.get("end_time") or "N/A",
+            "Aspirants Attended": l.get("attended_count", 0),
+            "Aspirant Attendance & Scores": attendees_summary,
+        })
+
+    csv_bytes = generate_results_csv(records)
+    return Response(
+        content=csv_bytes,
+        media_type="text/csv",
+        headers={"Content-Disposition": 'attachment; filename="UPSC_Exam_Activity_Logs.csv"'}
+    )
+
+@router.delete("/exam-logs/{log_id}")
+async def clear_single_exam_log(
+    log_id: str,
+    admin: User = Depends(require_admin),
+    db: AsyncSession = Depends(get_db)
+):
+    stmt = select(ExamActivityLog).where(ExamActivityLog.id == log_id)
+    res = await db.execute(stmt)
+    log_entry = res.scalar_one_or_none()
+    if not log_entry:
+        raise HTTPException(status_code=404, detail="Exam log entry not found")
+
+    log_entry.is_cleared = True
+    await db.commit()
+    return {"message": "Exam log entry cleared successfully"}
+
+@router.delete("/exam-logs")
+async def clear_exam_logs(
+    scope: Optional[str] = "completed",  # 'completed' or 'all'
+    admin: User = Depends(require_admin),
+    db: AsyncSession = Depends(get_db)
+):
+    if scope == "all":
+        await db.execute(update(ExamActivityLog).values(is_cleared=True))
+    else:
+        await db.execute(
+            update(ExamActivityLog)
+            .where(ExamActivityLog.status.in_(["ended", "results_released"]))
+            .values(is_cleared=True)
+        )
+    await db.commit()
+    return {"message": "Exam activity logs cleared successfully"}
 
 @router.get("/{exam_id}/participant/{participant_id}")
 async def get_participant_report_card(
@@ -50,9 +164,8 @@ async def get_participant_report_card(
     eval_res = await db.execute(eval_stmt)
     result = eval_res.scalar_one_or_none()
     if not result:
-        raise HTTPException(status_code=404, detail="Evaluation result not found for this participant.")
+        raise HTTPException(status_code=404, detail="Evaluation result not found for this aspirant.")
 
-    # Get participant full name
     u_stmt = select(User).where(User.username == participant_id)
     u_res = await db.execute(u_stmt)
     user_obj = u_res.scalar_one_or_none()
@@ -93,7 +206,7 @@ async def download_report_card_pdf(
     user_obj = u_res.scalar_one_or_none()
     full_name = user_obj.full_name if user_obj else participant_id
 
-    exam_date = exam.actual_start_time.strftime("%Y-%m-%d") if exam.actual_start_time else "N/A"
+    exam_date = exam.actual_start_time.strftime("%Y-%m-%d") if exam.actual_start_time else "Scheduled"
     pdf_bytes = generate_report_card_pdf(
         participant_id=participant_id,
         participant_name=full_name,
@@ -149,7 +262,7 @@ async def download_mistakes_review_pdf(
 async def get_mistakes_review_data(
     exam_id: str,
     participant_id: str,
-    filter_by: Optional[str] = "all",  # 'all', 'incorrect', 'correct', 'unanswered', 'marked'
+    filter_by: Optional[str] = "all",
     current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db)
 ):
@@ -204,10 +317,14 @@ async def export_results_csv(
     eval_res = await db.execute(eval_stmt)
     results = eval_res.scalars().all()
 
+    user_res = await db.execute(select(User).where(User.role == "participant"))
+    user_names = {u.username: u.full_name for u in user_res.scalars().all()}
+
     records = []
     for r in sorted(results, key=lambda x: x.total_score, reverse=True):
         records.append({
             "Participant ID": r.participant_id,
+            "Aspirant Name": user_names.get(r.participant_id, r.participant_id),
             "Total Score": r.total_score,
             "Max Marks": r.max_possible_marks,
             "Percentage (%)": r.percentage,
@@ -247,10 +364,14 @@ async def export_results_excel(
     eval_res = await db.execute(eval_stmt)
     results = eval_res.scalars().all()
 
+    user_res = await db.execute(select(User).where(User.role == "participant"))
+    user_names = {u.username: u.full_name for u in user_res.scalars().all()}
+
     records = []
     for r in sorted(results, key=lambda x: x.total_score, reverse=True):
         records.append({
             "Participant ID": r.participant_id,
+            "Aspirant Name": user_names.get(r.participant_id, r.participant_id),
             "Total Score": r.total_score,
             "Max Marks": r.max_possible_marks,
             "Percentage (%)": r.percentage,
@@ -285,13 +406,11 @@ async def get_exam_history(
 
     history = []
     for e in exams:
-        # Check attempts
         att_stmt = select(ExamAttempt).options(selectinload(ExamAttempt.result)).where(ExamAttempt.exam_id == e.id)
         att_res = await db.execute(att_stmt)
         attempts = att_res.scalars().all()
 
         if current_user.role == "participant":
-            # Only include if participant has an attempt and results are released
             my_att = next((a for a in attempts if a.participant_id == current_user.username), None)
             if my_att and e.status == "results_released":
                 history.append({
@@ -299,7 +418,6 @@ async def get_exam_history(
                     "my_result": my_att.result.to_dict() if my_att.result else None
                 })
         else:
-            # Admin sees all history with participant summaries
             results_summary = [a.result.to_dict() for a in attempts if a.result]
             history.append({
                 "exam": e.to_dict(),

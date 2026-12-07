@@ -178,3 +178,32 @@ export interface ParticipantComparisonData {
   rank?: number | null;
   submitted_at?: string | null;
 }
+
+export interface ExamAttendeeLog {
+  roll_id: string;
+  name: string;
+  status: string;
+  score: number | null;
+  max_marks: number;
+  percentage: number | null;
+  correct_count: number | null;
+  incorrect_count: number | null;
+  unanswered_count: number | null;
+  submitted_at: string | null;
+}
+
+export interface ExamActivityLog {
+  id: string;
+  exam_id: string;
+  exam_title: string;
+  paper_id: string | null;
+  paper_title: string | null;
+  status: string;
+  conducted_date: string | null;
+  start_time: string | null;
+  end_time: string | null;
+  total_questions: number;
+  total_marks: number;
+  attended_count: number;
+  attendees: ExamAttendeeLog[];
+}

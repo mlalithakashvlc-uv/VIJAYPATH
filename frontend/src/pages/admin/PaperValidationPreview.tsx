@@ -430,9 +430,10 @@ export const PaperValidationPreview: React.FC<PaperValidationPreviewProps> = ({
                     />
                     <input
                       type="number"
-                      step="0.25"
+                      step="any"
+                      min="0"
                       value={q.negative_marks}
-                      onChange={(e) => handleQuestionChange(idx, 'negative_marks', parseFloat(e.target.value) || 0)}
+                      onChange={(e) => handleQuestionChange(idx, 'negative_marks', Math.max(0, parseFloat(e.target.value) || 0))}
                       className="w-1/2 rounded-lg border border-amber-500/20 bg-[#081129] px-2 py-1.5 text-xs text-white outline-none"
                       title="Negative Marks"
                     />

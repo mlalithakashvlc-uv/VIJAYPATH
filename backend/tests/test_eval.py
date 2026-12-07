@@ -56,3 +56,24 @@ def test_zero_attempts_safe_handling():
     assert result["attempt_rate"] == 0.0
     assert result["correct_count"] == 0
     assert result["unanswered_count"] == 1
+
+
+def test_fractional_negative_marking_and_unanswered_zero_deduction():
+    snapshot = [
+        {"question_number": 1, "correct_answer": "A", "marks": 2.0, "negative_marks": 0.67, "topic": "Polity"},
+        {"question_number": 2, "correct_answer": "B", "marks": 2.0, "negative_marks": 0.67, "topic": "Polity"},
+        {"question_number": 3, "correct_answer": "C", "marks": 2.0, "negative_marks": 0.67, "topic": "History"},
+        {"question_number": 4, "correct_answer": "D", "marks": 2.0, "negative_marks": 0.67, "topic": "History"},
+    ]
+    saved_answers = {
+        1: {"selected_option": "A", "is_marked_for_review": False, "time_spent_seconds": 10.0},
+        2: {"selected_option": "D", "is_marked_for_review": False, "time_spent_seconds": 10.0},
+        3: {"selected_option": "", "is_marked_for_review": False, "time_spent_seconds": 5.0},
+        4: {"selected_option": "   ", "is_marked_for_review": False, "time_spent_seconds": 5.0},
+    }
+    result = evaluate_participant_attempt(snapshot, saved_answers)
+    # 1 correct (+2.0), 1 incorrect (-0.67), 2 unanswered (0.0) => 1.33
+    assert result["correct_count"] == 1
+    assert result["incorrect_count"] == 1
+    assert result["unanswered_count"] == 2
+    assert result["total_score"] == 1.33

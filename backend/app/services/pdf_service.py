@@ -72,12 +72,12 @@ def generate_report_card_pdf(
     story.append(Spacer(1, 14))
     story.append(HRFlowable(width="100%", thickness=1.5, color=colors.HexColor("#3b82f6"), spaceAfter=14))
 
-    # Participant Info Table
+    # Aspirant Info Table
     info_data = [
         [
-            Paragraph("<b>Participant ID:</b>", normal_style),
+            Paragraph("<b>Aspirant Roll ID:</b>", normal_style),
             Paragraph(f"<font color='#2563eb'><b>{participant_id}</b></font>", normal_style),
-            Paragraph("<b>Participant Name:</b>", normal_style),
+            Paragraph("<b>Aspirant Name:</b>", normal_style),
             Paragraph(participant_name, normal_style)
         ],
         [
@@ -155,7 +155,7 @@ def generate_report_card_pdf(
     story.append(Paragraph("Performance Assessment", section_style))
     story.append(Paragraph(
         f"Overall Standing: <font color='{verdict_color}'><b>{verdict}</b></font> ({pct}%). "
-        f"Participant {participant_id} attempted {result_data.get('correct_count', 0) + result_data.get('incorrect_count', 0)} questions "
+        f"Aspirant {participant_id} attempted {result_data.get('correct_count', 0) + result_data.get('incorrect_count', 0)} questions "
         f"with an accuracy of {result_data.get('accuracy', 0)}%. Review the detailed mistake report for comprehensive step-by-step solutions.",
         normal_style
     ))
@@ -197,7 +197,7 @@ def generate_mistake_review_pdf(
 
     story = []
     story.append(Paragraph("DETAILED MISTAKE & QUESTION REVIEW", title_style))
-    story.append(Paragraph(f"Participant: <b>{participant_id}</b> &bull; Examination: <b>{exam_title}</b>", ParagraphStyle("sub", alignment=1, fontSize=11, textColor=colors.HexColor("#64748b"))))
+    story.append(Paragraph(f"Aspirant: <b>{participant_id}</b> &bull; Examination: <b>{exam_title}</b>", ParagraphStyle("sub", alignment=1, fontSize=11, textColor=colors.HexColor("#64748b"))))
     story.append(Spacer(1, 10))
     story.append(HRFlowable(width="100%", thickness=1, color=colors.HexColor("#cbd5e1"), spaceAfter=12))
 
